@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE - throwaway. Three Screen layouts, switchable via ?variant=A|B|C (also ?data= ?state= ?view=).
+     Question: what should the Screen look like? (issue "Prototype the Screen") Open this file directly. -->
+<html lang="pl"><head><meta charset="utf-8"><title>PROTOTYPE: Screen</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#77736b;font:14px system-ui;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:70px;box-sizing:border-box}
+#screen{width:800px;height:600px;background:#fff;box-shadow:0 0 0 1px #333}
+#screen svg{display:block;width:100%;height:100%}
+#note{color:#fff;max-width:800px;margin-top:12px;text-align:center}
+#bar{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#111;color:#fff;border-radius:24px;padding:8px 14px;display:flex;gap:12px;align-items:center;white-space:nowrap;box-shadow:0 3px 14px #0008}
+#bar button{background:#333;color:#fff;border:0;border-radius:14px;padding:6px 12px;font-size:16px;cursor:pointer}
+#bar select{background:#333;color:#fff;border:0;padding:6px;border-radius:6px}
+#bar b{min-width:190px;text-align:center}
+</style></head><body>
+<div id="screen"></div><div id="note"></div>
+<div id="bar"><button id="prev">←</button><b id="name"></b><button id="next">→</button>
+<label>dane <select id="data"><option value="dzis">dziś (na żywo)</option><option value="burza">1 sierpnia (burza)</option><option value="mroz">1 lutego (mróz)</option></select></label>
+<label>stan <select id="state"><option value="ok">zwykły</option><option value="stale">nieaktualne</option><option value="batt">słaba bateria</option><option value="both">oba</option></select></label>
+<label>widok <select id="view"><option value="px">piksele 1:1</option><option value="real">wielkość rzeczywista</option><option value="far">jak z 3 metrów</option></select></label></div>
+<script src="data.js"></script>
+<script>
+// ---------- greys: only the panel's 16 levels (#000,#111..#fff)
+const K='#000', G3='#333', G5='#555', G9='#999', GC='#ccc', GD='#ddd', GE='#eee', W='#fff';
+const DAYS=['niedziela','poniedziałek','wtorek','środa','czwartek','piątek','sobota'];
+const MON=['stycznia','lutego','marca','kwietnia','maja','czerwca','lipca','sierpnia','września','października','listopada','grudnia'];
+const local=t=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Warsaw',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit',hourCycle:'h23'}).formatToParts(t*1e3).map(x=>[x.type,x.value]));return{h:+p.hour,m:p.minute,d:+p.day,mo:+p.month-1,wd:new Date(Date.UTC(p.year,p.month-1,p.day)).getUTCDay()}};
+const deg=v=>{const r=Math.round(v);return (r<0?'−'+-r:''+(r||0))+'°'};
+const mm=v=>v.toFixed(1).replace('.',',');
+const NAMES={0:'bezchmurnie',1:'prawie bezchmurnie',2:'częściowe zachmurzenie',3:'pochmurno',45:'mgła',48:'mgła z szadzią',51:'słaba mżawka',53:'mżawka',55:'gęsta mżawka',56:'marznąca mżawka',57:'marznąca mżawka',61:'słaby deszcz',63:'deszcz',65:'ulewa',66:'marznący deszcz',67:'marznący deszcz',71:'słaby śnieg',73:'śnieg',75:'śnieżyca',77:'ziarnisty śnieg',80:'przelotny deszcz',81:'przelotny deszcz',82:'gwałtowne ulewy',85:'przelotny śnieg',86:'przelotny śnieg',95:'burza',96:'burza z gradem',99:'burza z gradem'};
+function moonName(y,t,n){const u=(a,b)=>b<a-.5?b+1:b;const T=u(y,t),N=u(T,n),lo=(y+T)/2,hi=(T+N)/2;
+  for(const[q,s]of[[0,'nów'],[.25,'pierwsza kwadra'],[.5,'pełnia'],[.75,'ostatnia kwadra'],[1,'nów'],[1.25,'pierwsza kwadra']])if(q>=lo&&q<hi)return s;
+  const p=t%1;return p<.25?'przybywający sierp':p<.5?'przybywający garb':p<.75?'ubywający garb':'ubywający sierp'}
+
+// ---------- svg helpers
+const T=(x,y,s,size,o={})=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="${o.w||600}" text-anchor="${o.a||'start'}" fill="${o.f||K}">${s}</text>`;
+const R=(x,y,w,h,f,x2='')=>`<rect x="${x}" y="${y}" width="${Math.max(0,w)}" height="${Math.max(0,h)}" fill="${f}" ${x2}/>`;
+const L=(x1,y1,x2,y2,c=K,w=2,e='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`;
+const CLOUD='M18 46a11 11 0 0 1-1-22a16 16 0 0 1 30-3a12.5 12.5 0 0 1 1 25z';
+// style: line = outline, grey = outline + grey cloud, solid = black silhouettes
+function icon(code,day,x,y,s,style){
+  const sw=style==='line'?3.2:3.6, cf={line:W,grey:GC,solid:K}[style], sf=style==='solid'?K:W;
+  const st=`stroke="${K}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"`;
+  const sun=(cx,cy,r)=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${sf}" ${st}/>`+[...Array(8)].map((_,i)=>{const a=i*Math.PI/4,c=Math.cos(a),q=Math.sin(a);return`<line x1="${cx+c*(r+5)}" y1="${cy+q*(r+5)}" x2="${cx+c*(r+10)}" y2="${cy+q*(r+10)}" ${st}/>`}).join('');
+  const mn=(cx,cy,r)=>`<path d="M${cx+r*.3} ${cy-r}A${r} ${r} 0 1 0 ${cx+r} ${cy+r*.45}A${r*.85} ${r*.85} 0 0 1 ${cx+r*.3} ${cy-r}z" fill="${sf}" ${st}/>`;
+  const cloud=(tr,extra='')=>`<g transform="${tr}"><path d="${CLOUD}" fill="${cf}" stroke="${style==='solid'?W:K}" stroke-width="${sw}" stroke-linejoin="round" ${extra}/></g>`;
+  const drops=(n,len)=>[...Array(n)].map((_,i)=>{const a=n===1?32:18+i*28/(n-1);return`<line x1="${a+2}" y1="44" x2="${a+2-len*.35}" y2="${44+len}" ${st}/>`}).join('');
+  const flakes=n=>[...Array(n)].map((_,i)=>{const a=18+i*28/(n-1),b=i%2?56:50;return [0,60,120].map(d=>{const q=d*Math.PI/180;return`<line x1="${a-5*Math.cos(q)}" y1="${b-5*Math.sin(q)}" x2="${a+5*Math.cos(q)}" y2="${b+5*Math.sin(q)}" stroke="${K}" stroke-width="2.4" stroke-linecap="round"/>`}).join('')}).join('');
+  const orb=day?sun:mn; let g;
+  if(code<=1)g=day?sun(32,32,14):mn(32,32,20);
+  else if(code===2)g=orb(43,20,10)+cloud('translate(0 12) scale(.92)');
+  else if(code===3)g=cloud('translate(0 4)');
+  else if(code<=48)g=cloud('translate(0 -8)')+L(12,47,52,47,K,sw)+L(18,56,46,56,K,sw);
+  else if(code<=57)g=cloud('translate(0 -8)')+drops(3,6);
+  else if(code<=67)g=cloud('translate(0 -8)')+drops(code===61?2:4,14);
+  else if(code<=77)g=cloud('translate(0 -8)')+flakes(3);
+  else if(code<=82)g=orb(46,14,8)+cloud('translate(0 0) scale(.88)')+drops(3,14);
+  else if(code<=86)g=orb(46,14,8)+cloud('translate(0 0) scale(.88)')+flakes(3);
+  else g=cloud('translate(0 -8)')+`<path d="M35 34L25 49h8l-4 13 13-17h-8l5-11z" fill="${style==='solid'?W:K}" stroke="${K}" stroke-width="2"/>`;
+  return `<g transform="translate(${x} ${y}) scale(${s/64})">${g}</g>`;
+}
+function moon(cx,cy,r,p){const c=Math.cos(2*Math.PI*p),wax=p<.5,rx=Math.abs(c)*r;
+  const s2=wax?(c>0?0:1):(c>0?1:0);
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${G5}" stroke="${K}" stroke-width="2"/><path d="M${cx} ${cy-r}A${r} ${r} 0 0 ${wax?1:0} ${cx} ${cy+r}A${rx} ${r} 0 0 ${s2} ${cx} ${cy-r}z" fill="${W}"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${K}" stroke-width="2"/>`}
+// arrow points where the wind is going
+const arrow=(cx,cy,s,dir,c=K)=>`<path transform="translate(${cx} ${cy}) rotate(${dir+180}) scale(${s/20})" d="M0 -10L7 8L0 4L-7 8z" fill="${c}"/>`;
+const battery=(x,y,s=1,c=K)=>`<g transform="translate(${x} ${y}) scale(${s})"><rect x="1.5" y="1.5" width="38" height="19" rx="3" fill="none" stroke="${c}" stroke-width="3"/><rect x="41" y="7" width="4" height="8" fill="${c}"/><rect x="5" y="5" width="7" height="12" fill="${c}"/></g>`;
+const smooth=p=>p.map((q,i)=>{if(!i)return`M${q[0]} ${q[1]}`;const a=p[i-1],m=(a[0]+q[0])/2;const s=i=>{const l=p[Math.max(0,i-1)],r=p[Math.min(p.length-1,i+1)];return(r[1]-l[1])/(r[0]-l[0])};const d=(q[0]-a[0])/3;return`C${a[0]+d} ${a[1]+s(i-1)*d} ${q[0]-d} ${q[1]-s(i)*d} ${q[0]} ${q[1]}`}).join('');
+
+// ---------- model
+function model(d){
+  const D=d.daily,H=d.hourly,day0=D.time[1],i0=H.time.indexOf(day0),now=d.current.time,l=local(now);
+  const hr=i=>({t:H.time[i],h:local(H.time[i]).h,T:H.temperature_2m[i],r:H.precipitation[i],w:H.wind_speed_10m[i],dir:H.wind_direction_10m[i],c:H.weather_code[i]});
+  const isDay=t=>D.sunrise.some((s,i)=>t>=s&&t<D.sunset[i]);
+  return {now,l,time:`${l.h}:${l.m}`,date:`${DAYS[l.wd]}, ${l.d} ${MON[l.mo]}`,T:d.current.temperature_2m,c:d.current.weather_code,day:!!d.current.is_day,
+    hi:D.temperature_2m_max[1],lo:D.temperature_2m_min[1],gust:Math.round(D.wind_gusts_10m_max[1]),uv:Math.round(D.uv_index_max[1]??0),
+    mp:D.moon_phase[1],mn:moonName(...D.moon_phase.slice(0,3)),rise:D.sunrise[1],set:D.sunset[1],day0,
+    today:[...Array(25)].map((_,i)=>hr(i0+i)),
+    next:[...Array(8)].map((_,k)=>{const i=i0+l.h+k*3,s=[1,2,3].map(j=>hr(i+j));return{...hr(i),r:s.reduce((a,b)=>a+b.r,0),c:k?Math.max(hr(i).c,...s.slice(0,2).map(x=>x.c)):d.current.weather_code,day:isDay(H.time[i]),tomorrow:H.time[i]>=day0+86400}}),
+    days:[2,3,4].map(i=>{const q=local(D.time[i]+43200);return{n:DAYS[q.wd],hi:D.temperature_2m_max[i],lo:D.temperature_2m_min[i],p:D.precipitation_probability_max[i],w:Math.round(D.wind_speed_10m_max[i]),dir:D.wind_direction_10m_dominant[i],c:D.weather_code[i]}})};
+}
+const pct=p=>p==null?'–':p+'%';
+const CREDIT='Dane: Open-Meteo.com (CC BY 4.0)';
+
+// ---------- A: the reference photo's layout. Band = night.
+function VariantA(m,s){let o='';
+  o+=T(24,30,m.date,24);
+  if(s.stale){o+=R(500,6,204,32,K)+T(602,30,'nieaktualne',26,{a:'middle',f:W,w:700})}
+  if(s.batt)o+=battery(730,11);
+  o+=icon(m.c,m.day,14,38,132,'line')+T(152,150,deg(m.T),128,{w:600});
+  o+=T(362,92,`${deg(m.hi)} / ${deg(m.lo)}`,48)+T(362,138,NAMES[m.c],30,{w:500});
+  o+=T(604,70,'porywy',20,{a:'middle',w:500})+T(604,112,m.gust,42,{a:'middle'})+T(604,138,'km/h',20,{a:'middle',w:500});
+  o+=T(672,70,'UV',20,{a:'middle',w:500})+T(672,112,m.uv,42,{a:'middle'});
+  const mw=m.mn.split(' ');o+=moon(742,76,22,m.mp)+T(742,120,mw[0],19,{a:'middle',w:500})+(mw[1]?T(742,139,mw[1],19,{a:'middle',w:500}):'');
+  const X=t=>44+(t-m.day0)/86400*732, x0=44,x1=776,top=172;
+  o+=R(x0,top,X(m.rise)-x0,206,GD)+R(X(m.set),top,x1-X(m.set),206,GD);
+  const lo=Math.floor(Math.min(...m.today.map(h=>h.T))-1),hi=Math.ceil(Math.max(...m.today.map(h=>h.T))+1),Y=v=>312-(v-lo)/(hi-lo)*(312-202);
+  o+=T(38,Y(m.lo)+7,deg(m.lo),22,{a:'end'})+T(38,Math.min(Y(m.hi)+7,Y(m.lo)-16),deg(m.hi),22,{a:'end'});
+  o+=L(x0,Y(m.lo),x1,Y(m.lo),G9,1)+L(x0,Y(m.hi),x1,Y(m.hi),G9,1);
+  const rm=Math.max(2,...m.today.map(h=>h.r)),tot=m.today.slice(1).reduce((a,h)=>a+h.r,0);
+  m.today.slice(1).forEach((h,i)=>{const b=h.r/rm*46;if(h.r>=.1)o+=R(X(h.t)-30.5+1,376-b,28.5,b,G5)});
+  o+=L(x0,377,x1,377);
+  o+=`<path d="${smooth(m.today.map(h=>[X(h.t),Y(h.T)]))}" fill="none" stroke="${K}" stroke-width="4"/>`;
+  m.today.forEach((h,i)=>{if(i%4===0){const a=i===0?'start':i===24?'end':'middle',x=X(h.t);o+=T(x,400,i,22,{a});
+    if(i<24){o+=arrow(x+(i?-14:8),415,16,h.dir)+T(x+(i?-2:22),422,Math.round(h.w),22,{w:500})}else o+=T(x,422,'km/h',18,{a,w:500})}});
+  o+=T(x0+6,342,tot>=.1?`deszcz ${mm(tot)} mm`:'bez opadów',22,{w:500});
+  const nx=X(m.now),k=(m.now-m.day0)/3600,f=Math.floor(k),ty=Y(m.today[f].T+(m.today[f+1].T-m.today[f].T)*(k-f));
+  o+=L(nx,196,nx,377,K,2,'stroke-dasharray="5 4"')+`<circle cx="${nx}" cy="${ty}" r="8" fill="${W}" stroke="${K}" stroke-width="4"/>`;
+  const fx=Math.min(Math.max(nx,x0+36),x1-36);o+=R(fx-34,172,68,27,K)+T(fx,193,m.time,24,{a:'middle',f:W});
+  m.days.forEach((d,i)=>{const x=24+i*256;o+=R(x+1,435,238,136,W,`stroke="${K}" stroke-width="2" rx="6"`);
+    o+=T(x+14,462,d.n,26)+icon(d.c,true,x+146,440,86,'line')+T(x+14,504,`${deg(d.hi)} / ${deg(d.lo)}`,`${deg(d.hi)}${deg(d.lo)}`.length>6?33:40);
+    o+=T(x+14,534,`opady ${pct(d.p)}`,24,{w:500})+arrow(x+22,554,16,d.dir)+T(x+36,562,`${d.w} km/h`,24,{w:500})});
+  return o+T(776,592,CREDIT,15,{a:'end',w:500})}
+
+// ---------- D: chosen direction. A + max/min labels + font from C. Band = night.
+function VariantD(m,s){let o='';
+  o+=T(24,30,m.date,24);
+  if(s.stale){o+=R(500,6,204,32,K)+T(602,30,'nieaktualne',26,{a:'middle',f:W,w:700})}
+  if(s.batt)o+=battery(730,11);
+  o+=icon(m.c,m.day,14,38,132,'line')+T(150,146,deg(m.T),deg(m.T).length>3?92:122,{w:600});
+  o+=T(362,62,'max',20,{w:500})+T(362,104,deg(m.hi),44)+T(462,62,'min',20,{w:500})+T(462,104,deg(m.lo),44,{w:500})+T(362,144,NAMES[m.c],NAMES[m.c].length>16?22:28,{w:500});
+  o+=T(604,70,'porywy',20,{a:'middle',w:500})+T(604,112,m.gust,42,{a:'middle'})+T(604,138,'km/h',20,{a:'middle',w:500});
+  o+=T(672,70,'UV',20,{a:'middle',w:500})+T(672,112,m.uv,42,{a:'middle'});
+  const mw=m.mn.split(' ');o+=moon(742,76,22,m.mp)+T(742,120,mw[0],19,{a:'middle',w:500})+(mw[1]?T(742,139,mw[1],19,{a:'middle',w:500}):'');
+  const X=t=>58+(t-m.day0)/86400*718, x0=58,x1=776,top=172;
+  o+=R(x0,top,X(m.rise)-x0,206,GD)+R(X(m.set),top,x1-X(m.set),206,GD);
+  const lo=Math.floor(Math.min(...m.today.map(h=>h.T))-1),hi=Math.ceil(Math.max(...m.today.map(h=>h.T))+1),Y=v=>312-(v-lo)/(hi-lo)*(312-202);
+  o+=T(52,Y(m.lo)+7,deg(m.lo),22,{a:'end'})+T(52,Math.min(Y(m.hi)+7,Y(m.lo)-16),deg(m.hi),22,{a:'end'});
+  o+=L(x0,Y(m.lo),x1,Y(m.lo),G9,1)+L(x0,Y(m.hi),x1,Y(m.hi),G9,1);
+  const rm=Math.max(2,...m.today.map(h=>h.r)),tot=m.today.slice(1).reduce((a,h)=>a+h.r,0);
+  m.today.slice(1).forEach((h,i)=>{const b=h.r/rm*46;if(h.r>=.1)o+=R(X(h.t)-30.5+1,376-b,28.5,b,G5)});
+  o+=L(x0,377,x1,377);
+  o+=`<path d="${smooth(m.today.map(h=>[X(h.t),Y(h.T)]))}" fill="none" stroke="${K}" stroke-width="4"/>`;
+  m.today.forEach((h,i)=>{if(i%4===0){const a=i===0?'start':i===24?'end':'middle',x=X(h.t);o+=T(x,400,i,22,{a});
+    if(i<24){o+=arrow(x+(i?-14:8),415,16,h.dir)+T(x+(i?-2:22),422,Math.round(h.w),22,{w:500})}else o+=T(x,422,'km/h',18,{a,w:500})}});
+  o+=T(x0+6,342,tot>=.1?`deszcz ${mm(tot)} mm`:'bez opadów',22,{w:500});
+  const nx=X(m.now),k=(m.now-m.day0)/3600,f=Math.floor(k),ty=Y(m.today[f].T+(m.today[f+1].T-m.today[f].T)*(k-f));
+  o+=L(nx,196,nx,377,K,2,'stroke-dasharray="5 4"')+`<circle cx="${nx}" cy="${ty}" r="8" fill="${W}" stroke="${K}" stroke-width="4"/>`;
+  const fx=Math.min(Math.max(nx,x0+36),x1-36);o+=R(fx-34,172,68,27,K)+T(fx,193,m.time,24,{a:'middle',f:W});
+  m.days.forEach((d,i)=>{const x=24+i*256,fs=Math.max(deg(d.hi).length,deg(d.lo).length)>3?31:36;o+=R(x+1,435,238,136,W,`stroke="${K}" stroke-width="2" rx="6"`);
+    o+=T(x+14,463,d.n,26)+icon(d.c,true,x+158,440,72,'line');
+    o+=T(x+14,488,'max',20,{w:500})+T(x+14,523,deg(d.hi),fs)+T(x+88,488,'min',20,{w:500})+T(x+88,523,deg(d.lo),fs,{w:500});
+    o+=T(x+14,558,`opady ${pct(d.p)}`,22,{w:500})+arrow(x+142,551,16,d.dir)+T(x+154,558,`${d.w} km/h`,22,{w:500})});
+  return o+T(776,592,CREDIT,15,{a:'end',w:500})}
+
+// ---------- B: readable from the sofa. Now fills the left, days the right. Band = hours already past.
+function VariantB(m,s){let o='';
+  o+=T(18,178,deg(m.T),206,{w:700});
+  o+=icon(m.c,m.day,16,196,176,'solid');
+  o+=T(212,262,deg(m.hi),66,{w:700})+T(212,328,deg(m.lo),66,{w:400})+T(352,256,'dziś max',22,{w:400})+T(352,322,'dziś min',22,{w:400});
+  o+=T(24,410,NAMES[m.c],NAMES[m.c].length>18?35:44,{w:700});
+  o+=L(456,16,456,414,K,3);
+  m.days.forEach((d,i)=>{const y=12+i*106;o+=T(474,y+28,d.n,28,{w:700})+T(474,y+86,deg(d.hi),deg(d.hi).length>3?48:58,{w:700})+T(594,y+86,deg(d.lo),deg(d.lo).length>3?36:42,{w:400});
+    o+=icon(d.c,true,690,y+2,78,'solid')+T(729,y+98,pct(d.p),24,{a:'middle',w:700});if(i<2)o+=L(474,y+104,784,y+104,G9,2)});
+  o+=L(474,336,784,336,K,3);
+  o+=T(474,368,`wiatr do ${m.gust} km/h`,26,{w:700})+T(474,402,`UV ${m.uv}`,26,{w:700});
+  o+=moon(566,393,13,m.mp)+T(588,401,m.mn,22,{w:400});
+  const X=t=>24+(t-m.day0)/86400*752,Y0=548;
+  const vals=m.today.map(h=>h.T),lo=Math.min(...vals),hi=Math.max(...vals),Y=v=>510-(v-lo)/Math.max(3,hi-lo)*56;
+  o+=R(24,428,X(m.now)-24,Y0-428,GD);
+  const rm=Math.max(2,...m.today.map(h=>h.r));
+  m.today.slice(1).forEach(h=>{const b=h.r/rm*44;if(h.r>=.1)o+=R(X(h.t)-30.3,Y0-b,28.3,b,G9)});
+  o+=L(24,Y0,776,Y0,K,2)+`<path d="${smooth(m.today.map(h=>[X(h.t),Y(h.T)]))}" fill="none" stroke="${K}" stroke-width="6"/>`;
+  o+=L(X(m.now),428,X(m.now),Y0,K,5);
+  [0,6,12,18,24].forEach(h=>o+=T(X(m.day0+h*3600),574,h,24,{a:h===0?'start':h===24?'end':'middle',w:700}));
+  if(s.stale)o+=R(0,576,800,24,K)+T(400,596,`nieaktualne – prognoza z ${m.time}`,22,{a:'middle',f:W,w:700});
+  else o+=T(24,595,`prognoza z ${m.time}`,17,{w:700})+T(776,595,CREDIT,14,{a:'end',w:400});
+  if(s.batt)o+=battery(398,14);
+  return o}
+
+// ---------- C: what happens next. Rolling 24 h in eight 3-hour columns; days as ranges on one scale. Band = night.
+function VariantC(m,s){let o='';
+  o+=icon(m.c,m.day,12,6,104,'grey')+T(126,94,deg(m.T),deg(m.T).length>3?88:104,{w:700});
+  o+=T(316,46,NAMES[m.c],32,{w:700})+T(316,86,`dziś ${deg(m.lo)} do ${deg(m.hi)}`,28,{w:500});
+  if(s.stale)o+=R(0,112,800,30,K)+T(12,135,`nieaktualne – prognoza z ${m.time}`,24,{f:W,w:700});
+  else o+=T(16,136,m.date,24,{w:500});
+  o+=T(784,32,`porywy ${m.gust} km/h`,22,{a:'end'})+T(784,62,`UV ${m.uv}`,22,{a:'end'})+T(784,92,m.mn,22,{a:'end',w:500});
+  if(s.batt)o+=battery(640,44);
+  const top=146,cw=100,vals=m.next.map(h=>h.T),lo=Math.min(...vals),hi=Math.max(...vals),Y=v=>270-(v-lo)/Math.max(4,hi-lo)*52;
+  m.next.forEach((h,i)=>{const x=i*cw,c=x+cw/2;if(!h.day)o+=R(x,top,cw,262,GD);});
+  m.next.forEach((h,i)=>{const x=i*cw,c=x+cw/2;
+    if(i===0)o+=R(x,top,cw,34,K)+T(c,top+26,m.time,26,{a:'middle',f:W,w:700});else o+=T(c,top+26,h.h===0?'0:00':h.h+':00',26,{a:'middle',w:i&&h.tomorrow&&!m.next[i-1].tomorrow?700:500});
+    if(h.tomorrow&&i&&!m.next[i-1].tomorrow)o+=L(x,top,x,top+262,K,3);
+    const y=Y(i?h.T:m.T);o+=T(c+4,y,deg(i?h.T:m.T),42,{a:'middle',w:700})+icon(h.c,h.day,c-30,y+2,60,'grey');
+    if(h.r>=.1){const b=Math.min(26,4+h.r*4);o+=R(c-34,374-b,68,b,G5)}
+    o+=T(c,h.r>=.1?374-Math.min(26,4+h.r*4)-4:370,h.r>=.1?mm(h.r)+' mm':'–',19,{a:'middle',w:500});
+    o+=arrow(c-18,391,18,h.dir)+T(c-4,399,Math.round(h.w),24,{w:600})});
+  o+=L(0,376,800,376,K,1)+L(0,top+262,800,top+262,K,2);
+  const mi=Math.min(...m.days.map(d=>d.lo)),ma=Math.max(...m.days.map(d=>d.hi)),X=v=>400+(v-mi)/Math.max(1,ma-mi)*150;
+  m.days.forEach((d,i)=>{const y=414+i*56;o+=T(16,y+38,d.n,30,{w:700})+icon(d.c,true,204,y,54,'grey')+T(272,y+37,pct(d.p),26,{w:500});
+    o+=T(X(d.lo)-10,y+38,deg(d.lo),32,{a:'end',w:500})+R(X(d.lo),y+18,Math.max(14,X(d.hi)-X(d.lo)),18,G5,'rx="9"')+T(X(d.hi)+12,y+38,deg(d.hi),32,{w:700});
+    o+=arrow(664,y+28,20,d.dir)+T(680,y+37,`${d.w} km/h`,26,{w:500});if(i<2)o+=L(16,y+55,784,y+55,GC,1)});
+  return o+T(784,595,CREDIT,14,{a:'end',w:500})}
+
+const V={D:['D (A po uwagach)',VariantD,'IBM Plex Sans Condensed','Układ A, podpisy max/min, czcionka z C. Pas = noc.'],A:['A (Układ ze zdjęcia)',VariantA,'Barlow Condensed','Pas = noc. Godzina prognozy na krzywej.'],B:['B (Z kanapy)',VariantB,'Atkinson Hyperlegible','Pas = godziny, które już minęły. Najmniej szczegółów, największe cyfry.'],C:['C (Co dalej)',VariantC,'IBM Plex Sans Condensed','Najbliższe 24 godziny od prognozy, co 3 godziny. Pas = noc, gruba linia = północ.']};
+const q=new URLSearchParams(location.search),st={variant:V[q.get('variant')]?q.get('variant'):'D',data:q.get('data')||'dzis',state:q.get('state')||'ok',view:q.get('view')||'px'};
+const $=i=>document.getElementById(i);
+function draw(){
+  const[v,f,font,note]=V[st.variant],m=model(DATA[st.data]);
+  $('screen').innerHTML=`<svg viewBox="0 0 800 600" font-family="'${font}'">${R(0,0,800,600,W)}${f(m,{stale:/stale|both/.test(st.state),batt:/batt|both/.test(st.state)})}</svg>`;
+  const w={px:800,real:461,far:92}[st.view];$('screen').style.width=w+'px';$('screen').style.height=w*.75+'px';
+  $('note').textContent=note+(st.view==='real'?' Około 12 × 9 cm, zależnie od skalowania monitora.':st.view==='far'?' Tak mały wydaje się Kindle z 3 m, gdy siedzisz 60 cm od monitora (przybliżenie).':'');
+  $('name').textContent=v;for(const k of['data','state','view'])$(k).value=st[k];
+  try{history.replaceState(null,'','?'+new URLSearchParams(st))}catch{}
+}
+const go=n=>{const k=Object.keys(V);st.variant=k[(k.indexOf(st.variant)+n+k.length)%k.length];draw()};
+$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+for(const k of['data','state','view'])$(k).onchange=e=>{st[k]=e.target.value;draw();e.target.blur()};
+addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1)});
+draw();
+</script></body></html>
