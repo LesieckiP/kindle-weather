@@ -169,9 +169,9 @@ E-ink holds its image without power, so the only risk is other software drawing 
 
 - On 5.x, KOReader runs `stop lab126_gui`, waits 1.25 seconds, and later runs `start lab126_gui`. The stop sends SIGTERM to programs launched from it, so the script must ignore that signal briefly ([source, line 225](https://github.com/koreader/koreader/blob/7552b8f6de82f964fe58d04fe79576fda8731126/platform/kindle/koreader.sh#L225)). **[Code]**
 - Leave `powerd` running. The KT3 author found that stopping it broke battery readings, and that stopping the whole `lab126` job broke Wi-Fi ([source](https://github.com/nicoh88/kindle-kt3_weatherdisplay_battery-optimized/blob/9f6df7f5c9553543c667a9865dd5bfad247ab190/Kindle/weatherscript.sh)). **[Other: KT3]** Older weather projects stop `powerd`; do not copy that.
-- `preventScreenSaver` is not kept across a reboot, so rebooting is a clean way back as long as nothing runs at startup.
+- Turning the screensaver off lasts only until the next reboot ([wiki](https://wiki.mobileread.com/wiki/Kindle_Touch_Hacking), for the `~ds` search command, which sets the same property), so rebooting is a clean way back as long as nothing runs at startup.
 - If the Kindle does not respond, hold the power button for 20 to 30 seconds. That figure comes from the KT3 project; the Touch wiki describes holding it until the light goes off.
-- Repeated start failures can put a Touch on a "Repair Needed" screen, which is why autostart comes last. That and update blocking belong to #3.
+- A bad startup script has left a Touch stuck on a "Repair Needed" screen. The owner had to reset a counter in `/var/local/upstart/lab126_gui.restarts` ([thread](https://www.mobileread.com/forums/showthread.php?p=1894447)). **[Touch]** That is why autostart comes last. I do not know whether our own `stop` and `start` of `lab126_gui` raises that counter, so check the file during testing. Recovery itself belongs to #3.
 
 ## Reading the battery
 
@@ -221,7 +221,7 @@ In this order, over SSH, with nothing set to start on boot:
 1. **Clocks and tools.** `ls /sys/class/rtc/rtc*/`, `which rtcwake curl wget eips`, `cat /sys/power/state`, `eips -i`.
 2. **Picture.** Show a 600x800 grey test image with 16 bars and a corner marker. Check sharpness, grey steps, which way up it is, and that both `-f` and plain redraws work.
 3. **Method A, short.** Run the two `rtcwake` commands for 60 seconds, on battery, with USB unplugged. Confirm that it really suspended (SSH drops, `dmesg` shows it) and woke by itself.
-4. **Interface stopped.** Repeat with `lab126_gui` stopped. Check that the picture stays, no splash or screensaver appears, Wi-Fi returns, and `start lab126_gui` restores the Kindle.
+4. **Interface stopped.** Repeat with `lab126_gui` stopped. Check that the picture stays, no splash or screensaver appears, Wi-Fi returns, and `start lab126_gui` restores the Kindle. Note `/var/local/upstart/lab126_gui.restarts` before and after.
 5. **Method A, long.** Sleep for 2 hours, then for 10 hours overnight. No Touch report covers sleeps this long with method A, so this decides between A and B.
 6. **Wi-Fi.** Time from switching on to `CONNECTED` over at least 20 wake-ups, plus the behaviour with the router or Renderer off.
 7. **Unplanned events.** Power button during sleep, home button, plugging in the charger, and a flat battery followed by charging.
