@@ -18,8 +18,9 @@ This is a work in progress. You can copy the parts marked "works" today.
 |---|---|
 | Renderer: the server that draws the picture | Works, runs in Docker |
 | Jailbreak and SSH on a Kindle Touch 5.3.7.3 | Works, done on one device |
-| Kindle script: wake, download, show, sleep | **Not written yet** |
-| Sleep method and battery life | **Not tested yet**; a month per charge is an estimate |
+| Kindle script: wake, download, show, sleep | Works on one device, but **does not start on boot yet** |
+| Sleep method | A 2-hour sleep works; a 10-hour sleep is **not tested yet** |
+| Battery life | **Not measured yet**; first readings suggest 2.5 to 4 weeks with an old battery |
 
 ## How it works
 
@@ -112,7 +113,7 @@ Location comes from `.env`. The others are under `environment` in [`renderer/com
 | `ROTATION` | `clockwise` | Or `counterclockwise`, if the picture is upside down in your case |
 | `SCREEN_LANGUAGE` | `pl` | Polish. Use `en` for English |
 
-Keep gaps between updates under about 10 hours: the planned Kindle script will treat a wait of more than 12 hours as an error, and some room is needed for early wake-ups and clock changes.
+Keep gaps between updates under about 10 hours: the Kindle script treats a wait of more than 12 hours as an error, and some room is needed for early wake-ups and clock changes.
 
 ### Language
 
@@ -215,7 +216,41 @@ With the default `ROTATION`, the home button is on the right. If that does not s
 
 ## Step 6: Install the Kindle script
 
-**This part does not exist yet.** If you want to write your own, this is what it has to do.
+The script is [`kindle/kindle-weather.sh`](kindle/kindle-weather.sh). It does not start on boot yet.
+
+1. In a copy of [`kindle/config.example`](kindle/config.example) named `config`, put your server's address. Keep LF line endings.
+2. Copy both files to the Kindle:
+
+   ```sh
+   ssh -i ~/.ssh/kindle root@KINDLE_IP "mkdir -p /var/local/kindle-weather"
+   ssh -i ~/.ssh/kindle root@KINDLE_IP "cat > /var/local/kindle-weather/kindle-weather.sh" < kindle/kindle-weather.sh
+   ssh -i ~/.ssh/kindle root@KINDLE_IP "cat > /var/local/kindle-weather/config" < config
+   ```
+
+3. Check that no Windows line endings got in. This must print `0` for both files:
+
+   ```sh
+   ssh -i ~/.ssh/kindle root@KINDLE_IP "cd /var/local/kindle-weather; grep -c \$'\r' kindle-weather.sh config"
+   ```
+
+4. Log in and start it:
+
+   ```sh
+   sh /var/local/kindle-weather/kindle-weather.sh start
+   ```
+
+The normal interface stops, the Screen appears and the Kindle goes to sleep. This ends your SSH session.
+
+**To log in again,** press the power button once and wait about 15 seconds. The Kindle does an update, then stays awake for 5 minutes.
+
+| Command | What it does |
+|---|---|
+| `start` | Starts the updates |
+| `stop` | Stops them and brings back the normal Kindle |
+| `status` | Shows whether it runs, and the last log lines |
+| `update` | Does one update without sleeping |
+
+The log is `/var/local/kindle-weather/log`.
 
 ### How the two halves talk
 
@@ -230,29 +265,30 @@ With the default `ROTATION`, the home button is on the right. If that does not s
 - **`battery`** is the charge in percent. Without it the request is only a preview.
 - **If Open-Meteo is down,** the Renderer uses its last good forecast and adds the mark itself when that gets too old. With no forecast at all it answers `503`.
 
-On each update the script should:
+On each update the script:
 
-1. Turn Wi-Fi on and wait for a connection, with a time limit.
-2. Download both images. If either fails, keep the old pair.
-3. Show the first image. If the download failed and the trusted time has passed, show the marked one.
-4. Turn Wi-Fi off and sleep for the given time. If that is missing, under 1 minute or over 12 hours, sleep 2 hours.
+1. Turns Wi-Fi on and waits up to a minute for a connection.
+2. Downloads both images. If either fails, it keeps the old pair.
+3. Shows the first image. If the download failed and the trusted time has passed, it shows the marked one.
+4. Turns Wi-Fi off and sleeps for the given time. If that is missing, under 1 minute or over 12 hours, it sleeps 2 hours.
 
-Useful facts about the Kindle Touch, mostly from other owners:
+Found on the test Kindle, in case you write your own:
 
 - Only `/dev/rtc1` can wake it. Scripts for other Kindles use `rtc0` and fail.
-- To try first: `rtcwake -d /dev/rtc1 -m no -s SECONDS`, then `echo mem > /sys/power/state`. Only one-minute sleeps have been reported.
-- `lipc-set-prop com.lab126.cmd wirelessEnable 1` (or `0`) switches Wi-Fi.
-- `lipc-get-prop com.lab126.powerd battLevel` reads the battery.
-- `stop lab126_gui` stops the normal Kindle interface, and `start lab126_gui` brings it back.
-- The clock can jump by years when Wi-Fi connects, so do not trust it for the "too old" deadline without checking.
-- Scripts must have LF line endings.
-- Start your script on boot **only after everything else works**. A bad startup script left one Touch stuck on "Repair Needed".
+- `rtcwake -d /dev/rtc1 -m mem -s SECONDS` sets the alarm and sleeps in one step. The often quoted `-m no` fails with "short write", because this BusyBox is too old for it.
+- The date can jump by years when Wi-Fi connects, and `/proc/uptime` stops during sleep. The script times the "too old" deadline with `/sys/class/rtc/rtc1/since_epoch` instead.
+- `stop lab126_gui` stops the normal interface but leaves SSH and Wi-Fi running.
+
+To test the script on a computer, without a Kindle: `sh kindle/test/run.sh`.
 
 [kindle-touch-weather](https://github.com/ichebyki/kindle-touch-weather) and [onlinescreensaver](https://github.com/poja1993/onlinescreensaver) are finished projects for the same Kindle that use another sleep method.
 
 ## Back to a normal Kindle
 
-Stop your script, remove it from startup if you added it, and restart. The jailbreak leaves the normal reader working. No factory reset is needed.
+1. Press the power button, log in over SSH and run `sh /var/local/kindle-weather/kindle-weather.sh stop`.
+2. If you cannot log in, hold the power button until the Kindle restarts. The script does not start on boot, so the normal Kindle comes back.
+
+The jailbreak leaves the normal reader working. No factory reset is needed.
 
 ## Working on the Renderer
 
