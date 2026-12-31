@@ -1,0 +1,2 @@
+# Copy to /var/local/kindle-weather/config on the Kindle and put in your server's address.
+RENDERER_URL=http://RENDERER_IP:8090
