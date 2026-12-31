@@ -1,3 +1,4 @@
+import type { Language } from './language.ts';
 import type { Rotation } from './png.ts';
 import { toLocal } from './time.ts';
 
@@ -12,6 +13,7 @@ export interface Settings {
   staleAfterSeconds: number;
   lowBatteryPercent: number;
   rotation: Rotation;
+  language: Language;
 }
 
 type Env = Record<string, string | undefined>;
@@ -36,6 +38,10 @@ export function readSettings(env: Env): Settings {
     throw new Error(`ROTATION must be "clockwise" or "counterclockwise", got "${rotation}"`);
   }
 
+  // Not plain LANGUAGE: many Linux systems already set that.
+  const language = env.SCREEN_LANGUAGE?.trim() || 'pl';
+  if (language !== 'pl' && language !== 'en') throw new Error(`SCREEN_LANGUAGE must be "pl" or "en", got "${language}"`);
+
   const timeZone = env.TIME_ZONE?.trim() || 'Europe/Warsaw';
   try {
     toLocal(0, timeZone);
@@ -53,5 +59,6 @@ export function readSettings(env: Env): Settings {
     staleAfterSeconds: number('STALE_AFTER_HOURS', 5, 0.1, 48) * 3600,
     lowBatteryPercent: number('LOW_BATTERY_PERCENT', 20, 0, 100),
     rotation,
+    language,
   };
 }

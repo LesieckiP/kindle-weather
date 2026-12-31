@@ -92,7 +92,7 @@ export function createRenderer(settings: Settings, { fetchForecast, now, log }: 
     const svg = drawScreen(readWeather(forecast, settings.timeZone), {
       stale: !isScreen || trustedFor === 0,
       lowBattery: battery !== undefined && battery <= settings.lowBatteryPercent,
-    }, settings.timeZone);
+    }, settings.timeZone, settings.language);
     const png = encodePng(rotate(rasterise(svg), settings.rotation));
 
     response.writeHead(200, {

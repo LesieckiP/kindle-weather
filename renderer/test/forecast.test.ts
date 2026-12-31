@@ -20,7 +20,7 @@ for (const { name, now, hours, cards } of cases) {
     assert.equal(toLocal(w.hours.at(-1)!.time, ZONE).hour, 0);
     assert.deepEqual(w.days.map(d => d.weekday), cards);
     assert.equal(toLocal(w.sunrise, ZONE).day, toLocal(at(now), ZONE).day);
-    const svg = drawScreen(w, { stale: false, lowBattery: false }, ZONE);
+    const svg = drawScreen(w, { stale: false, lowBattery: false }, ZONE, 'pl');
     assert.deepEqual([...svg.matchAll(/y="400"[^>]*>(\d+)</g)].map(m => Number(m[1])), [0, 4, 8, 12, 16, 20, 24]);
   });
 }
@@ -41,9 +41,9 @@ test('missing UV and rain chance are tolerated', () => {
 });
 
 test('moon phases', () => {
-  assert.equal(moonName(0.96, 0.99, 0.03), 'nów');
-  assert.equal(moonName(0.45, 0.49, 0.52), 'pełnia');
-  assert.equal(moonName(0.7, 0.739, 0.77), 'ostatnia kwadra');
-  assert.equal(moonName(0.1, 0.13, 0.17), 'przybywający sierp');
-  assert.equal(moonName(0.55, 0.58, 0.62), 'ubywający garb');
+  assert.equal(moonName(0.96, 0.99, 0.03), 'new');
+  assert.equal(moonName(0.45, 0.49, 0.52), 'full');
+  assert.equal(moonName(0.7, 0.739, 0.77), 'last quarter');
+  assert.equal(moonName(0.1, 0.13, 0.17), 'waxing crescent');
+  assert.equal(moonName(0.55, 0.58, 0.62), 'waning gibbous');
 });

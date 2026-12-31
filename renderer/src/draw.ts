@@ -1,19 +1,9 @@
 // The Screen as an 800x600 landscape SVG: layout D in docs/layouts. Fills use only the panel's 16 greys.
 import type { Weather } from './forecast.ts';
+import { LANGUAGES, type Language, type Texts } from './language.ts';
 import { toLocal } from './time.ts';
 
 const BLACK = '#000', DARK = '#555', MID = '#999', NIGHT = '#ddd', WHITE = '#fff';
-
-const WEEKDAYS = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
-const MONTHS = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
-const CONDITIONS: Record<number, string> = {
-  0: 'bezchmurnie', 1: 'prawie bezchmurnie', 2: 'częściowe zachmurzenie', 3: 'pochmurno', 45: 'mgła', 48: 'mgła z szadzią',
-  51: 'słaba mżawka', 53: 'mżawka', 55: 'gęsta mżawka', 56: 'marznąca mżawka', 57: 'marznąca mżawka',
-  61: 'słaby deszcz', 63: 'deszcz', 65: 'ulewa', 66: 'marznący deszcz', 67: 'marznący deszcz',
-  71: 'słaby śnieg', 73: 'śnieg', 75: 'śnieżyca', 77: 'ziarnisty śnieg',
-  80: 'przelotny deszcz', 81: 'przelotny deszcz', 82: 'gwałtowne ulewy', 85: 'przelotny śnieg', 86: 'przelotny śnieg',
-  95: 'burza', 96: 'burza z gradem', 99: 'burza z gradem',
-};
 
 const degrees = (value: number) => {
   const r = Math.round(value);
@@ -95,32 +85,33 @@ function smoothPath(points: [number, number][]): string {
 
 export interface Marks { stale: boolean; lowBattery: boolean }
 
-export function drawScreen(w: Weather, marks: Marks, timeZone: string): string {
-  const parts = [rect(0, 0, 800, 600, WHITE), header(w, marks, timeZone), curve(w, timeZone), ...w.days.map(dayCard),
-    text(776, 592, 'Dane: Open-Meteo.com (CC BY 4.0)', 15, { anchor: 'end', weight: 500 })];
+export function drawScreen(w: Weather, marks: Marks, timeZone: string, language: Language): string {
+  const texts = LANGUAGES[language];
+  const parts = [rect(0, 0, 800, 600, WHITE), header(w, marks, timeZone, texts), curve(w, timeZone, texts), ...w.days.map((d, i) => dayCard(d, i, texts)),
+    text(776, 592, texts.credit, 15, { anchor: 'end', weight: 500 })];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" font-family="IBM Plex Sans Condensed">${parts.join('')}</svg>`;
 }
 
-function header(w: Weather, marks: Marks, timeZone: string): string {
+function header(w: Weather, marks: Marks, timeZone: string, texts: Texts): string {
   const now = toLocal(w.updateTime, timeZone);
   const temperature = degrees(w.temperature);
-  const condition = CONDITIONS[w.code] ?? '';
+  const condition = texts.conditions[w.code] ?? '';
   const label = { anchor: 'middle', weight: 500 } as const;
-  let o = text(24, 30, `${WEEKDAYS[now.weekday]}, ${now.day} ${MONTHS[now.month - 1]}`, 24);
-  if (marks.stale) o += rect(500, 6, 204, 32, BLACK) + text(602, 30, 'nieaktualne', 26, { anchor: 'middle', fill: WHITE, weight: 700 });
+  let o = text(24, 30, texts.date(now.weekday, now.day, now.month), 24);
+  if (marks.stale) o += rect(500, 6, 204, 32, BLACK) + text(602, 30, texts.stale, 26, { anchor: 'middle', fill: WHITE, weight: 700 });
   if (marks.lowBattery) o += lowBatteryIcon(730, 11);
   o += icon(w.code, w.isDay, 14, 38, 132) + text(150, 146, temperature, temperature.length > 3 ? 92 : 122);
-  o += text(362, 62, 'max', 20, { weight: 500 }) + text(362, 104, degrees(w.high), 44);
-  o += text(462, 62, 'min', 20, { weight: 500 }) + text(462, 104, degrees(w.low), 44, { weight: 500 });
+  o += text(362, 62, texts.max, 20, { weight: 500 }) + text(362, 104, degrees(w.high), 44);
+  o += text(462, 62, texts.min, 20, { weight: 500 }) + text(462, 104, degrees(w.low), 44, { weight: 500 });
   o += text(362, 144, condition, condition.length > 20 ? 20 : condition.length > 16 ? 22 : 28, { weight: 500 });
-  o += text(604, 70, 'porywy', 20, label) + text(604, 112, Math.round(w.gust), 42, { anchor: 'middle' }) + text(604, 138, 'km/h', 20, label);
+  o += text(604, 70, texts.gusts, 20, label) + text(604, 112, Math.round(w.gust), 42, { anchor: 'middle' }) + text(604, 138, 'km/h', 20, label);
   o += text(672, 70, 'UV', 20, label) + text(672, 112, w.uv === null ? '–' : Math.round(w.uv), 42, { anchor: 'middle' });
   o += moon(742, 76, 22, w.moonPhase);
-  w.moonName.split(' ').forEach((word, i) => { o += text(742, 120 + i * 19, word, 19, label); });
+  texts.moon[w.moonName].split(' ').forEach((word, i) => { o += text(742, 120 + i * 19, word, 19, label); });
   return o;
 }
 
-function curve(w: Weather, timeZone: string): string {
+function curve(w: Weather, timeZone: string, texts: Texts): string {
   const left = 58, right = 776, top = 172, axis = 377;
   const x = (time: number) => left + (time - w.dayStart) / (w.dayEnd - w.dayStart) * (right - left);
   const temperatures = w.hours.map(h => h.temperature);
@@ -154,7 +145,7 @@ function curve(w: Weather, timeZone: string): string {
 
   // Tall bars in the small hours would run into the rain total, so it moves up just clear of them.
   const crowded = rainy.slice(0, 5).some(h => barHeight(h.rain) > 28);
-  o += text(left + 6, crowded ? 328 : 342, total >= 0.1 ? `opady ${total.toFixed(1).replace('.', ',')} mm` : 'bez opadów', 22, { weight: 500 });
+  o += text(left + 6, crowded ? 328 : 342, total >= 0.1 ? `${texts.precipitation} ${total.toFixed(1).replace('.', texts.decimalPoint)} mm` : texts.noPrecipitation, 22, { weight: 500 });
 
   const nowX = x(w.updateTime), index = Math.floor((w.updateTime - w.dayStart) / 3600);
   const before = w.hours[index]!, after = w.hours[index + 1]!;
@@ -166,13 +157,13 @@ function curve(w: Weather, timeZone: string): string {
   return o;
 }
 
-function dayCard(d: Weather['days'][number], position: number): string {
+function dayCard(d: Weather['days'][number], position: number, texts: Texts): string {
   const x = 24 + position * 256, high = degrees(d.high), low = degrees(d.low);
   const size = Math.max(high.length, low.length) > 3 ? 31 : 36, wind = Math.round(d.wind);
   return rect(x + 1, 435, 238, 136, WHITE, `stroke="${BLACK}" stroke-width="2" rx="6"`)
-    + text(x + 14, 463, WEEKDAYS[d.weekday]!, 26) + icon(d.code, true, x + 158, 440, 72)
-    + text(x + 14, 488, 'max', 20, { weight: 500 }) + text(x + 14, 523, high, size)
-    + text(x + 88, 488, 'min', 20, { weight: 500 }) + text(x + 88, 523, low, size, { weight: 500 })
-    + text(x + 14, 558, `opady ${d.rainChance === null ? '–' : `${Math.round(d.rainChance)}%`}`, 22, { weight: 500 })
+    + text(x + 14, 463, texts.weekdays[d.weekday]!, 26) + icon(d.code, true, x + 158, 440, 72)
+    + text(x + 14, 488, texts.max, 20, { weight: 500 }) + text(x + 14, 523, high, size)
+    + text(x + 88, 488, texts.min, 20, { weight: 500 }) + text(x + 88, 523, low, size, { weight: 500 })
+    + text(x + 14, 558, `${texts.precipitation} ${d.rainChance === null ? '–' : `${Math.round(d.rainChance)}%`}`, 22, { weight: 500 })
     + windArrow(x + 142, 551, d.windFrom) + text(x + 154, 558, `${wind} km/h`, wind > 99 ? 20 : 22, { weight: 500 });
 }

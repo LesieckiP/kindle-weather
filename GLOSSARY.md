@@ -29,5 +29,5 @@ The overnight period in which no Updates happen.
 _Avoid_: Night mode, sleep mode
 
 **Stale**:
-Describes a Screen whose Update time is too old to trust. It stays visible, marked "nieaktualne".
+Describes a Screen whose Update time is too old to trust. It stays visible, marked "nieaktualne", or "out of date" in English.
 _Avoid_: Expired, offline

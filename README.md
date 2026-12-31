@@ -2,9 +2,9 @@
 
 Turns an old Kindle Touch into a weather display. The Kindle wakes every two hours, downloads one picture from a small server on your home network, shows it and goes back to sleep. E-ink keeps the picture up without power, so the aim is about a month per charge.
 
-![The Screen on a winter day](docs/images/screen-winter.png)
+![The Screen on a winter day, in English](docs/images/screen-winter-en.png)
 
-The text on the Screen is in Polish. Temperatures are in °C and wind is in km/h.
+The text on the Screen can be in Polish (the default) or English: see [Language](#language). Temperatures are in °C and wind is in km/h.
 
 ## Status
 
@@ -43,16 +43,16 @@ Four layouts were tried, all shown here with the same forecast. **Only D is buil
 
 To compare them with other weather, clone the repo and open [`docs/layouts/index.html`](docs/layouts/index.html) in a browser. The page loads its fonts from Google Fonts.
 
-To use A, B or C, port its drawing function from that file to [`renderer/src/draw.ts`](renderer/src/draw.ts). A and B also need their own font files in `renderer/fonts`, listed in `renderer/src/png.ts`. That is also the file to edit for another language.
+To use A, B or C, port its drawing function from that file to [`renderer/src/draw.ts`](renderer/src/draw.ts). A and B also need their own font files in `renderer/fonts`, listed in `renderer/src/png.ts`.
 
 ### What the marks mean
 
 | Too old, with a low battery | Hard frost |
 |---|---|
-| ![Marked Screen](docs/images/screen-summer.png) | ![Frost Screen](docs/images/screen-frost.png) |
+| ![Marked Screen](docs/images/screen-summer-en.png) | ![Frost Screen](docs/images/screen-frost-en.png) |
 
 - **Black time tag on the curve:** when the forecast was fetched. It is not a clock.
-- **"nieaktualne":** the forecast is too old to trust.
+- **"out of date"** ("nieaktualne" in Polish): the forecast is too old to trust.
 - **Battery icon:** time to charge. It is hidden otherwise.
 - **Dark bars:** rain or melted snow in each hour.
 
@@ -103,11 +103,22 @@ Location comes from `.env`. The others are under `environment` in [`renderer/com
 | `LATITUDE`, `LONGITUDE` | none, required | Your location |
 | `TIME_ZONE` | `Europe/Warsaw` | Only this one has been tested |
 | `UPDATE_TIMES` | `06:00,08:00,…,20:00` | Local times when the Kindle should update |
-| `STALE_AFTER_HOURS` | `5` | Age at which a forecast gets the "nieaktualne" mark |
+| `STALE_AFTER_HOURS` | `5` | Age at which a forecast gets the "out of date" mark |
 | `LOW_BATTERY_PERCENT` | `20` | Level at which the battery icon appears |
 | `ROTATION` | `clockwise` | Or `counterclockwise`, if the picture is upside down in your case |
+| `SCREEN_LANGUAGE` | `pl` | Polish. Use `en` for English |
 
 Keep gaps between updates under about 10 hours: the planned Kindle script will treat a wait of more than 12 hours as an error, and some room is needed for early wake-ups and clock changes.
+
+### Language
+
+For English, set `SCREEN_LANGUAGE: en` in `renderer/compose.yml` and run `docker compose up -d` again. The same forecast in Polish:
+
+![The Screen on a winter day, in Polish](docs/images/screen-winter.png)
+
+To add another language, add a set of texts to [`renderer/src/language.ts`](renderer/src/language.ts), allow its code in `renderer/src/settings.ts` and run the tests. They check that the longest texts fit.
+
+### Saved data
 
 The last good forecast and a battery log (`battery.csv`) are kept in the Docker volume `data`.
 
@@ -205,7 +216,7 @@ If the picture is upside down in your case, change `ROTATION`.
 | Request | Reply |
 |---|---|
 | `GET /screen.png?battery=73` | The Screen, from a newly fetched forecast |
-| `GET /screen-stale.png?battery=73` | The same Screen with the "nieaktualne" mark |
+| `GET /screen-stale.png?battery=73` | The same Screen with the "out of date" mark |
 
 - **Images:** 600x800 portrait PNG, 8-bit greyscale using 16 levels, no alpha, not interlaced.
 - **`X-Next-Update-Seconds`**, on the first reply: how long to sleep.

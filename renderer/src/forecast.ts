@@ -20,6 +20,9 @@ export interface Forecast {
   reply: OpenMeteoReply;
 }
 
+export type MoonName =
+  | 'new' | 'waxing crescent' | 'first quarter' | 'waxing gibbous' | 'full' | 'waning gibbous' | 'last quarter' | 'waning crescent';
+
 export interface Hour { time: number; temperature: number; rain: number; wind: number; windFrom: number }
 
 export interface DayCard {
@@ -31,7 +34,7 @@ export interface Weather {
   updateTime: number;
   temperature: number; code: number; isDay: boolean;
   high: number; low: number; gust: number; uv: number | null;
-  moonPhase: number; moonName: string;
+  moonPhase: number; moonName: MoonName;
   sunrise: number; sunset: number;
   dayStart: number; dayEnd: number;
   /** Every hour from local midnight to the next one inclusive: 25 entries, or 24 or 26 when the clocks change. */
@@ -112,15 +115,15 @@ export function readWeather({ updateTime, reply }: Forecast, timeZone: string): 
 }
 
 /** New, quarters and full are moments: the day containing the moment gets the name. Phases run 0 to 1, new to new. */
-export function moonName(yesterday: number, today: number, tomorrow: number): string {
+export function moonName(yesterday: number, today: number, tomorrow: number): MoonName {
   const unwrap = (from: number, to: number) => to < from - 0.5 ? to + 1 : to;
   const t = unwrap(yesterday, today);
   const start = (yesterday + t) / 2;
   const end = (t + unwrap(t, tomorrow)) / 2;
-  const moments: [number, string][] = [
-    [0, 'nów'], [0.25, 'pierwsza kwadra'], [0.5, 'pełnia'], [0.75, 'ostatnia kwadra'], [1, 'nów'], [1.25, 'pierwsza kwadra'],
+  const moments: [number, MoonName][] = [
+    [0, 'new'], [0.25, 'first quarter'], [0.5, 'full'], [0.75, 'last quarter'], [1, 'new'], [1.25, 'first quarter'],
   ];
   for (const [moment, name] of moments) if (moment >= start && moment < end) return name;
   const p = t % 1;
-  return p < 0.25 ? 'przybywający sierp' : p < 0.5 ? 'przybywający garb' : p < 0.75 ? 'ubywający garb' : 'ubywający sierp';
+  return p < 0.25 ? 'waxing crescent' : p < 0.5 ? 'waxing gibbous' : p < 0.75 ? 'waning gibbous' : 'waning crescent';
 }

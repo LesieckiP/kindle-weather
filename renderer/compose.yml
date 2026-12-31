@@ -15,5 +15,6 @@ services:
       STALE_AFTER_HOURS: "5"
       LOW_BATTERY_PERCENT: "20"
       ROTATION: clockwise
+      SCREEN_LANGUAGE: pl # or en
 volumes:
   data:
