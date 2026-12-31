@@ -8,6 +8,10 @@ The Polish version on the Kindle itself:
 
 ![The Screen on a Kindle Touch, in Polish](docs/images/kindle-photo.jpg)
 
+In a 3D-printed frame:
+
+![The Kindle Touch in a white 3D-printed frame](docs/images/kindle-frame.jpg)
+
 The text on the Screen can be in Polish (the default) or English: see [Language](#language). Temperatures are in °C and wind is in km/h.
 
 ## Status
