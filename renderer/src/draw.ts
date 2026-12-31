@@ -40,17 +40,19 @@ function icon(code: number, isDay: boolean, x: number, y: number, size: number):
     return `<line x1="${a - c}" y1="${b - s}" x2="${a + c}" y2="${b + s}" stroke="${BLACK}" stroke-width="2.4" stroke-linecap="round"/>`;
   }).join('')).join('');
   const orb = isDay ? sun : crescent;
+  // The sun behind a shower reaches above the 64 units, so the whole picture is shrunk to fit.
+  const shower = (falling: string) => `<g transform="translate(2.5 5.5) scale(.92)">${orb(46, 14, 8)}${cloud('scale(.88)')}${falling}</g>`;
 
   let art: string;
   if (code <= 1) art = isDay ? sun(32, 32, 14) : crescent(32, 32, 20);
-  else if (code === 2) art = orb(43, 20, 10) + cloud('translate(0 12) scale(.92)');
+  else if (code === 2) art = orb(43, 22, 10) + cloud('translate(0 14) scale(.92)');
   else if (code === 3) art = cloud('translate(0 4)');
   else if (code <= 48) art = cloud('translate(0 -8)') + line(12, 47, 52, 47, BLACK, width) + line(18, 56, 46, 56, BLACK, width);
   else if (code <= 57) art = cloud('translate(0 -8)') + drops(3, 6);
   else if (code <= 67) art = cloud('translate(0 -8)') + drops(code === 61 ? 2 : 4, 14);
   else if (code <= 77) art = cloud('translate(0 -8)') + flakes();
-  else if (code <= 82) art = orb(46, 14, 8) + cloud('scale(.88)') + drops(3, 14);
-  else if (code <= 86) art = orb(46, 14, 8) + cloud('scale(.88)') + flakes();
+  else if (code <= 82) art = shower(drops(3, 14));
+  else if (code <= 86) art = shower(flakes());
   else art = cloud('translate(0 -8)') + `<path d="M35 34L25 49h8l-4 13 13-17h-8l5-11z" fill="${BLACK}" stroke="${BLACK}" stroke-width="2"/>`;
   return `<g transform="translate(${x} ${y}) scale(${size / 64})">${art}</g>`;
 }
