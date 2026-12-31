@@ -154,7 +154,7 @@ function curve(w: Weather, timeZone: string): string {
 
   // Tall bars in the small hours would run into the rain total, so it moves up just clear of them.
   const crowded = rainy.slice(0, 5).some(h => barHeight(h.rain) > 28);
-  o += text(left + 6, crowded ? 328 : 342, total >= 0.1 ? `deszcz ${total.toFixed(1).replace('.', ',')} mm` : 'bez opadów', 22, { weight: 500 });
+  o += text(left + 6, crowded ? 328 : 342, total >= 0.1 ? `opady ${total.toFixed(1).replace('.', ',')} mm` : 'bez opadów', 22, { weight: 500 });
 
   const nowX = x(w.updateTime), index = Math.floor((w.updateTime - w.dayStart) / 3600);
   const before = w.hours[index]!, after = w.hours[index + 1]!;

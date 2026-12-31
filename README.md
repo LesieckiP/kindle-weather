@@ -254,9 +254,13 @@ LATITUDE=52.23 LONGITUDE=21.01 npm start
 - Weather: [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The free service is for non-commercial use. Keep the credit line on the Screen.
 - Font: [IBM Plex Sans Condensed](https://github.com/IBM/plex), SIL Open Font License 1.1, see [`renderer/fonts/LICENSE.txt`](renderer/fonts/LICENSE.txt).
 - Jailbreak, Rescue Pack and USBNetwork: NiLuJe and the [MobileRead](https://www.mobileread.com/forums/) community.
-- The layout is based on a photo of a similar display shared on LinkedIn by Łukasz Domaradzki.
+- The layout is based on a photo of a similar display shared online.
 
 The sample pictures and test data show central Warsaw.
+
+## Licence
+
+The code is under the [MIT License](LICENSE). The font and the weather data keep their own licences, listed above.
 
 [snap]: https://www.mobileread.com/forums/showthread.php?t=225030
 [fw5373]: https://s3.amazonaws.com/G7G_FirmwareUpdates_WebDownloads/update_kindle_5.3.7.3.bin
