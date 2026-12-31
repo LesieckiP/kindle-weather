@@ -1,0 +1,19 @@
+# Runs the Renderer locally: docker compose up --build
+services:
+  kindle-weather:
+    build: .
+    ports: ["8090:8090"]
+    volumes: ["data:/data"]
+    restart: unless-stopped
+    environment:
+      # Your location, from the untracked .env file.
+      LATITUDE: ${LATITUDE:?copy .env.example to .env and set it}
+      LONGITUDE: ${LONGITUDE:?copy .env.example to .env and set it}
+      TIME_ZONE: ${TIME_ZONE:-Europe/Warsaw}
+      # Provisional values: the final ones are not decided yet.
+      UPDATE_TIMES: "06:00,08:00,10:00,12:00,14:00,16:00,18:00,20:00"
+      STALE_AFTER_HOURS: "5"
+      LOW_BATTERY_PERCENT: "20"
+      ROTATION: clockwise
+volumes:
+  data:

@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues, specs and the wayfinder map live as GitHub issues in `LesieckiP/kindle-weather`. See `docs/agents/issue-tracker.md`.
+Issues, specs and the wayfinder map live as this repository's GitHub issues. See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 
