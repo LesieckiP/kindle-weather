@@ -11,6 +11,7 @@ FALLBACK_SLEEP=7200     # when the Renderer gives no usable number
 MIN_SLEEP=60
 MAX_SLEEP=43200
 WIFI_WAIT=60            # seconds to wait for a connection
+GAUGE_WAIT=25           # the battery reading is only refreshed after 20 s awake
 STAY_AWAKE=300          # after the power button, so there is time to log in
 
 SELF=$DIR/kindle-weather.sh
@@ -111,13 +112,23 @@ update() {
     trim_log
 }
 
+# Without this a quick Update would report the same battery level for ever.
+# The new reading is sent with the next Update.
+wait_for_gauge() {
+    [ -n "$woke" ] || return 0
+    left=$((GAUGE_WAIT - $(ticks) + woke))
+    [ $left -gt 0 ] && [ $left -le $GAUGE_WAIT ] && sleep $left
+    return 0
+}
+
 # Sleeps for $1 seconds. Returns 1 if something else woke the Kindle early.
 deep_sleep() {
     before=$(ticks)
     # Sets the alarm, then suspends. It gives up before suspending if the alarm fails.
     rtcwake -d /dev/rtc1 -m mem -s "$1" > /dev/null 2>&1
     code=$?
-    slept=$(($(ticks) - before))
+    woke=$(ticks)
+    slept=$((woke - before))
     log "slept=$slept of $1 code=$code"
     [ $slept -ge $(($1 - 30)) ] && return 0
     if [ $code -ne 0 ]; then
@@ -144,6 +155,7 @@ run() {
         fi
         wifi 0
         sleep 2
+        wait_for_gauge
         deep_sleep $next || pressed=1
     done
 }

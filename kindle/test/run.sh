@@ -107,6 +107,8 @@ has 'stop lab126_gui'; has 'set preventScreenSaver 1'; has 'set wirelessEnable 0
 has 'rtcwake -d /dev/rtc1 -m mem -s 7000'; hasnt 'sleep 300'
 [ "$(grep -c '^show' "$T/calls")" = 2 ] || { echo "FAIL $test: expected 2 Updates"; failures=$((failures + 1)); }
 
+test='battery reading is refreshed before sleeping again'; setup; echo '7000 0' > "$T/sleeps"; script run; has 'sleep 25'
+
 test='power button gives time to log in'; setup; echo '100 0' > "$T/sleeps"; script run
 has 'sleep 300'; has '-s 6700'
 
