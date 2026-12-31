@@ -4,6 +4,10 @@ Turns an old Kindle Touch into a weather display. The Kindle wakes every two hou
 
 ![The Screen on a winter day, in English](docs/images/screen-winter-en.png)
 
+The Polish version on the Kindle itself:
+
+![The Screen on a Kindle Touch, in Polish](docs/images/kindle-photo.jpg)
+
 The text on the Screen can be in Polish (the default) or English: see [Language](#language). Temperatures are in °C and wind is in km/h.
 
 ## Status
@@ -198,14 +202,16 @@ The test Kindle could not see a Wi-Fi 6 network with mixed WPA2/WPA3 security. I
 
 ## Step 5: Show the picture by hand
 
-**Not tried on the test device yet.** The commands come from other Kindle Touch projects. Over SSH:
+Over SSH, with the Kindle awake:
 
 ```sh
 curl -s -f -m 20 -o /tmp/screen.png "http://RENDERER_IP:8090/screen.png"
 /usr/sbin/eips -f -g /tmp/screen.png
 ```
 
-If the picture is upside down in your case, change `ROTATION`.
+The Kindle's own top bar soon draws over the picture. That is expected: the normal interface is still running.
+
+With the default `ROTATION`, the home button is on the right. If that does not suit your case, use `counterclockwise`.
 
 ## Step 6: Install the Kindle script
 
