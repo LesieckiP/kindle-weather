@@ -8,7 +8,7 @@ The Polish version on the Kindle itself:
 
 ![The Screen on a Kindle Touch, in Polish](docs/images/kindle-photo.jpg)
 
-In a 3D-printed frame:
+In a 3D-printed frame ([model on MakerWorld](https://makerworld.com/en/models/3988813)):
 
 ![The Kindle Touch in a white 3D-printed frame](docs/images/kindle-frame.jpg)
 
@@ -73,6 +73,7 @@ To use A, B or C, port its drawing function from that file to [`renderer/src/dra
 - A USB cable that carries data, not only power.
 - An always-on machine on your home network that can run Docker, such as a home server, NAS or Raspberry Pi. It has only been run on 64-bit x86 so far.
 - Wi-Fi the Kindle can join. See [Wi-Fi problems](#wi-fi-problems).
+- Optional: a 3D-printed frame, such as [this model on MakerWorld](https://makerworld.com/en/models/3988813).
 
 **Software on your computer**
 
